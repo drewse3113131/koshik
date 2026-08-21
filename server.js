@@ -6,7 +6,10 @@ const cors = require('cors');
 const app = express();
 
 app.use(cors({
-  origin: 'https://drewse3113131.github.io',
+  origin: [
+    'https://drewse3113131.github.io',
+    'https://koshik.onrender.com'
+  ],
   credentials: true
 }));
 
