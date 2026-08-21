@@ -69,7 +69,7 @@
 </div>
 
 <script>
-const API = 'https://keys-b.onrender.com';
+const API = 'https://koshik.onrender.com';
 const TOKEN = 'klukva_admin_2024_x7K9mP2qR5';
 
 function hdrs() {
@@ -190,10 +190,6 @@ async function delKey(key) {
     await fetch(API + '/api/admin/key/' + key, { method: 'DELETE', headers: hdrs() });
     loadKeys();
   } catch (e) { showResult('❌ Ошибка: ' + e.message, true); }
-}
-
-function hdrs() {
-  return { 'x-admin-token': TOKEN, 'Content-Type': 'application/json' };
 }
 
 document.getElementById('btnCreate').addEventListener('click', createKey);
