@@ -5,19 +5,17 @@ const cors = require('cors');
 
 const app = express();
 
-// CORS — РАЗРЕШАЕМ ТВОЙ GITHUB PAGES ДОМЕН
 app.use(cors({
-  origin: 'https://koshik.onrender.com',
+  origin: 'https://drewse3113131.github.io',  // ← ТВОЙ GITHUB PAGES
   credentials: true
 }));
 
 app.use(express.json());
 
 const DB_FILE = 'keys.json';
-const SECRET = '12345678912345678912345678912345';
+const SECRET = 'замени-на-случайную-строку-32-символа-хотя-бы';  // ← смени!
 const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'klukva_admin_2024_x7K9mP2qR5';
 
-// Загрузка ключей
 function loadKeys() {
   if (!fs.existsSync(DB_FILE)) return {};
   return JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
@@ -27,7 +25,6 @@ function saveKeys(keys) {
   fs.writeFileSync(DB_FILE, JSON.stringify(keys, null, 2));
 }
 
-// Генерация ключа: KLK-<expires>|<note>-<sig>
 function genKey(days = 30, note = '') {
   const expires = Date.now() + days * 86400000;
   const payload = `${expires}|${note}`;
@@ -35,7 +32,6 @@ function genKey(days = 30, note = '') {
   return `KLK-${payload}-${sig}`;
 }
 
-// Проверка ключа
 function verifyKey(key) {
   if (!key || !key.startsWith('KLK-')) return { valid: false };
   const parts = key.split('-');
@@ -53,11 +49,17 @@ function verifyKey(key) {
   return { valid: true, expires, note };
 }
 
-// ===== ADMIN API =====
-app.post('/api/admin/key', (req, res) => {
+function auth(req, res) {
   const token = req.headers['x-admin-token'];
-  if (token !== ADMIN_TOKEN) return res.status(401).json({ error: 'unauthorized' });
+  if (token !== ADMIN_TOKEN) {
+    res.status(401).json({ error: 'unauthorized' });
+    return false;
+  }
+  return true;
+}
 
+app.post('/api/admin/key', (req, res) => {
+  if (!auth(req, res)) return;
   const { days = 30, note = '' } = req.body;
   const key = genKey(days, note);
   const keys = loadKeys();
@@ -67,21 +69,18 @@ app.post('/api/admin/key', (req, res) => {
 });
 
 app.get('/api/admin/keys', (req, res) => {
-  const token = req.headers['x-admin-token'];
-  if (token !== ADMIN_TOKEN) return res.status(401).json({ error: 'unauthorized' });
+  if (!auth(req, res)) return;
   res.json(loadKeys());
 });
 
 app.delete('/api/admin/key/:key', (req, res) => {
-  const token = req.headers['x-admin-token'];
-  if (token !== ADMIN_TOKEN) return res.status(401).json({ error: 'unauthorized' });
+  if (!auth(req, res)) return;
   const keys = loadKeys();
   delete keys[req.params.key];
   saveKeys(keys);
   res.json({ ok: true });
 });
 
-// ===== CLIENT VALIDATION =====
 app.post('/api/validate', (req, res) => {
   const { key, hwid } = req.body;
   const result = verifyKey(key);
@@ -104,7 +103,6 @@ app.post('/api/validate', (req, res) => {
   res.json({ valid: true, expires: result.expires, note: result.note });
 });
 
-// Health check
 app.get('/health', (req, res) => res.json({ ok: true }));
 
 const PORT = process.env.PORT || 10000;
