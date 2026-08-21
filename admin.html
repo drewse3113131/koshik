@@ -37,7 +37,6 @@
 </div>
 
 <script>
-// === ЯВНО ВЫНОСИМ В window ===
 const API = 'https://keys-b.onrender.com';
 
 function hdrs() {
@@ -101,16 +100,13 @@ async function delKey(key) {
   } catch (e) { showResult('❌ Ошибка: ' + e.message, true); }
 }
 
-// ПРИВЯЗЫВАЕМ К window ДЛЯ onclick
 window.createKey = createKey;
 window.delKey = delKey;
 window.loadKeys = loadKeys;
 
-// ИНИТ ЧЕРЕЗ СОБЫТИЯ (не inline onclick)
 document.getElementById('btnCreate').addEventListener('click', createKey);
 document.getElementById('btnRefresh').addEventListener('click', loadKeys);
 
-// СТАРТ
 loadKeys();
 </script>
 </body>
