@@ -6,87 +6,183 @@
 <script src="https://cdn.tailwindcss.com"></script>
 </head>
 <body class="bg-gray-900 text-white min-h-screen p-8">
-<div class="max-w-4xl mx-auto">
-  <h1 class="text-3xl font-bold mb-6">Klukva Key Manager</h1>
+<div class="max-w-5xl mx-auto">
+  <div class="flex justify-between items-center mb-6">
+    <h1 class="text-3xl font-bold">Klukva Key Manager</h1>
+    <span class="text-sm text-gray-400" id="status">● Подключение...</span>
+  </div>
   
   <div class="bg-gray-800 rounded-lg p-6 mb-6">
     <label class="block text-sm text-gray-400 mb-2">Admin Token</label>
-    <input id="token" type="password" placeholder="klukva_admin_2024_x7K9mP2qR5" 
-           class="w-full p-3 bg-gray-700 border border-gray-600 rounded focus:ring-2 focus:ring-green-500 focus:border-transparent outline-none"
-           value="klukva_admin_2024_x7K9mP2qR5">
+    <div class="flex gap-2">
+      <input id="token" type="password" placeholder="klukva_admin_2024_x7K9mP2qR5" 
+             class="flex-1 p-3 bg-gray-700 border border-gray-600 rounded focus:ring-2 focus:ring-green-500 focus:border-transparent outline-none"
+             value="klukva_admin_2024_x7K9mP2qR5">
+      <button id="btnTest" class="px-4 py-3 bg-blue-600 hover:bg-blue-700 rounded text-sm transition">Проверить</button>
+    </div>
   </div>
 
   <div class="bg-gray-800 rounded-lg p-6 mb-6">
+    <h2 class="text-xl font-semibold mb-4">Создать ключ</h2>
     <div class="flex flex-col sm:flex-row gap-3 mb-4">
-      <input id="days" type="number" value="30" min="1" max="365" 
-             class="w-32 p-3 bg-gray-700 border border-gray-600 rounded focus:ring-2 focus:ring-green-500 outline-none" placeholder="Days">
-      <input id="note" type="text" placeholder="Note (user, vip, test...)" 
-             class="flex-1 p-3 bg-gray-700 border border-gray-600 rounded focus:ring-2 focus:ring-green-500 outline-none">
-      <button id="btnCreate" class="bg-green-600 hover:bg-green-700 px-6 py-3 rounded font-medium transition">Создать ключ</button>
+      <div class="flex items-center gap-2">
+        <span class="text-sm text-gray-400 w-20">Дней:</span>
+        <input id="days" type="number" value="30" min="1" max="365" 
+               class="w-24 p-2 bg-gray-700 border border-gray-600 rounded focus:ring-2 focus:ring-green-500 outline-none text-center">
+      </div>
+      <input id="note" type="text" placeholder="Примечание (user, vip, test...)" 
+             class="flex-1 p-2 bg-gray-700 border border-gray-600 rounded focus:ring-2 focus:ring-green-500 outline-none">
+      <button id="btnCreate" class="bg-green-600 hover:bg-green-700 px-6 py-2 rounded font-medium transition whitespace-nowrap">Создать ключ</button>
     </div>
-    <div id="result" class="text-sm text-green-400 min-h-[20px]"></div>
+    <div id="result" class="text-sm min-h-[20px]"></div>
   </div>
 
   <div class="bg-gray-800 rounded-lg p-6">
     <div class="flex justify-between items-center mb-4">
       <h2 class="text-xl font-semibold">Список ключей</h2>
-      <button id="btnRefresh" class="text-sm text-gray-400 hover:text-white">Обновить</button>
+      <div class="flex gap-2">
+        <span id="count" class="text-sm text-gray-400">Всего: 0</span>
+        <button id="btnRefresh" class="px-3 py-1 text-sm bg-gray-700 hover:bg-gray-600 rounded transition">Обновить</button>
+      </div>
     </div>
-    <div id="keys" class="space-y-2 max-h-96 overflow-y-auto"></div>
+    
+    <!-- Таблица ключей -->
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm" id="keysTable">
+        <thead>
+          <tr class="text-left text-gray-400 border-b border-gray-700">
+            <th class="p-3 w-8"></th>
+            <th class="p-3 w-56">Ключ</th>
+            <th class="p-3 w-32">Создан</th>
+            <th class="p-3 w-36">Истекает</th>
+            <th class="p-3 w-24">Статус</th>
+            <th class="p-3 w-28">HWID</th>
+            <th class="p-3 w-32">Примечание</th>
+            <th class="p-3 w-24">Действие</th>
+          </tr>
+        </thead>
+        <tbody id="keysBody"></tbody>
+      </table>
+    </div>
+    
+    <p id="emptyMsg" class="text-gray-500 text-center py-8 hidden">Ключей нет</p>
   </div>
 </div>
 
 <script>
 const API = 'https://keys-b.onrender.com';
+const TOKEN = 'klukva_admin_2024_x7K9mP2qR5';
 
 function hdrs() {
-  return { 'x-admin-token': document.getElementById('token').value, 'Content-Type': 'application/json' };
+  return { 'x-admin-token': TOKEN, 'Content-Type': 'application/json' };
+}
+
+function fmtDate(ts) {
+  if (!ts) return '—';
+  const d = new Date(ts);
+  return d.toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+function fmtExpire(ts) {
+  if (!ts) return '—';
+  const d = new Date(ts);
+  const now = Date.now();
+  const diff = d - now;
+  const expired = diff <= 0;
+  const days = Math.ceil(diff / 86400000);
+  const label = expired 
+    ? `<span class="text-red-400">Просрочен (${fmtDate(ts)})</span>`
+    : `<span class="${days <= 3 ? 'text-yellow-400' : 'text-green-400'}">${fmtDate(ts)} (${days} дн.)</span>`;
+  return label;
 }
 
 function showResult(msg, isError = false) {
   const el = document.getElementById('result');
-  el.textContent = msg;
+  el.innerHTML = msg;
   el.className = 'text-sm ' + (isError ? 'text-red-400' : 'text-green-400');
 }
 
-async function loadKeys() {
-  try {
-    const res = await fetch(API + '/api/admin/keys', { headers: hdrs() });
-    if (res.status === 401) { showResult('❌ Неверный токен', true); return; }
-    if (!res.ok) { showResult('❌ Ошибка: ' + res.status, true); return; }
-    const keys = await res.json();
-    renderKeys(keys);
-  } catch (e) { showResult('❌ Ошибка: ' + e.message, true); }
+function setStatus(text, color = 'gray') {
+  const el = document.getElementById('status');
+  el.textContent = text;
+  el.className = 'text-sm text-' + color + '-400';
+}
+
+async function copyToClipboard(text, btn) {
+  await navigator.clipboard.writeText(text);
+  const old = btn.innerHTML;
+  btn.innerHTML = '✓';
+  btn.classList.add('text-green-400');
+  setTimeout(() => { btn.innerHTML = old; btn.classList.remove('text-green-400'); }, 1500);
 }
 
 function renderKeys(keys) {
-  const container = document.getElementById('keys');
-  if (Object.keys(keys).length === 0) {
-    container.innerHTML = '<p class="text-gray-500 text-center py-8">Ключей нет</p>';
+  const tbody = document.getElementById('keysBody');
+  const empty = document.getElementById('emptyMsg');
+  const count = document.getElementById('count');
+  const entries = Object.entries(keys);
+  
+  count.textContent = `Всего: ${entries.length} | Активных: ${entries.filter(([,v])=>!v.used).length} | Использованных: ${entries.filter(([,v])=>v.used).length}`;
+  
+  if (entries.length === 0) {
+    tbody.innerHTML = '';
+    empty.classList.remove('hidden');
     return;
   }
-  container.innerHTML = Object.entries(keys).map(([k, v]) => `
-    <div class="flex flex-col sm:flex-row sm:items-center gap-3 p-3 bg-gray-700 rounded border border-gray-600">
-      <code class="flex-1 text-sm break-all select-all" onclick="this.select()">${k}</code>
-      <span class="text-xs text-gray-400 whitespace-nowrap">Создан: ${new Date(v.created).toLocaleString()}</span>
-      <span class="text-xs ${v.used ? 'text-green-400' : 'text-yellow-400'} whitespace-nowrap">${v.used ? '✅ Использован' : '🟢 Новый'}</span>
-      ${v.hwid ? `<span class="text-xs text-gray-500 whitespace-nowrap">HWID: ${v.hwid.slice(0,12)}...</span>` : ''}
-      <button onclick="window.delKey('${k}')" class="text-red-400 hover:text-red-300 text-sm">Удалить</button>
-    </div>
+  empty.classList.add('hidden');
+  
+  tbody.innerHTML = entries.map(([k, v]) => `
+    <tr class="border-b border-gray-700 hover:bg-gray-750">
+      <td class="p-3">
+        <button onclick="copyToClipboard('${k}', this)" class="text-gray-500 hover:text-green-400 text-xl leading-none" title="Копировать">📋</button>
+      </td>
+      <td class="p-3 font-mono text-xs break-all bg-gray-700 rounded px-2 py-1" title="Клик для копирования" onclick="copyToClipboard('${k}', this.querySelector('button'))">${k}</td>
+      <td class="p-3 text-gray-300 whitespace-nowrap">${fmtDate(v.created)}</td>
+      <td class="p-3 whitespace-nowrap">${fmtExpire(v.expires)}</td>
+      <td class="p-3">
+        <span class="px-2 py-1 rounded text-xs ${v.used ? 'bg-green-900/50 text-green-400' : 'bg-yellow-900/50 text-yellow-400'}">
+          ${v.used ? '✅ Использован' : '🟢 Новый'}
+        </span>
+      </td>
+      <td class="p-3 text-xs text-gray-400 font-mono">${v.hwid ? v.hwid.slice(0,16)+'...' : '—'}</td>
+      <td class="p-3 text-gray-300 max-w-xs truncate block" title="${v.note || ''}">${v.note || '—'}</td>
+      <td class="p-3">
+        <button onclick="delKey('${k}')" class="text-red-500 hover:text-red-300 text-sm px-2 py-1 rounded border border-red-500/30 hover:bg-red-500/10 transition">Удалить</button>
+      </td>
+    </tr>
   `).join('');
 }
 
+async function loadKeys() {
+  setStatus('● Загрузка...', 'yellow');
+  try {
+    const res = await fetch(API + '/api/admin/keys', { headers: hdrs() });
+    if (res.status === 401) { showResult('❌ Неверный токен', true); setStatus('● Ошибка авторизации', 'red'); return; }
+    if (!res.ok) { showResult('❌ Ошибка: ' + res.status, true); setStatus('● Ошибка сервера', 'red'); return; }
+    const keys = await res.json();
+    renderKeys(keys);
+    setStatus('● Подключено', 'green');
+  } catch (e) { 
+    showResult('❌ Ошибка: ' + e.message, true); 
+    setStatus('● Ошибка сети', 'red'); 
+  }
+}
+
 async function createKey() {
+  const days = parseInt(document.getElementById('days').value);
+  const note = document.getElementById('note').value;
+  if (!days || days < 1) { showResult('❌ Укажи дни', true); return; }
+  
   showResult('⏳ Создание...');
   try {
     const res = await fetch(API + '/api/admin/key', {
       method: 'POST',
       headers: hdrs(),
-      body: JSON.stringify({ days: parseInt(document.getElementById('days').value), note: document.getElementById('note').value })
+      body: JSON.stringify({ days, note })
     });
     const data = await res.json();
     if (!res.ok) { showResult('❌ ' + (data.error || res.status), true); return; }
-    showResult('✅ Ключ создан: ' + data.key);
+    showResult('✅ Ключ создан: <button onclick="copyToClipboard(\'' + data.key + '\', this)" class="ml-2 underline">Копировать</button> ' + data.key);
     document.getElementById('note').value = '';
     loadKeys();
   } catch (e) { showResult('❌ Ошибка: ' + e.message, true); }
@@ -100,14 +196,18 @@ async function delKey(key) {
   } catch (e) { showResult('❌ Ошибка: ' + e.message, true); }
 }
 
-window.createKey = createKey;
-window.delKey = delKey;
-window.loadKeys = loadKeys;
-
+// Инициализация
 document.getElementById('btnCreate').addEventListener('click', createKey);
 document.getElementById('btnRefresh').addEventListener('click', loadKeys);
+document.getElementById('btnTest').addEventListener('click', loadKeys);
+
+// Enter в полях ввода
+document.getElementById('note').addEventListener('keydown', e => { if (e.key === 'Enter') createKey(); });
+document.getElementById('days').addEventListener('keydown', e => { if (e.key === 'Enter') createKey(); });
 
 loadKeys();
 </script>
 </body>
 </html>
+HTMLEOF
+echo "Готово"
