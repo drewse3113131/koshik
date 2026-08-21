@@ -7,14 +7,14 @@ const app = express();
 
 // CORS — РАЗРЕШАЕМ ТВОЙ GITHUB PAGES ДОМЕН
 app.use(cors({
-  origin: 'https://drewse3113131.github.io',
+  origin: 'https://koshik.onrender.com',
   credentials: true
 }));
 
 app.use(express.json());
 
 const DB_FILE = 'keys.json';
-const SECRET = 'твой-секрет-ключ-измени-это-на-случайную-строку-32-символа';
+const SECRET = '12345678912345678912345678912345';
 const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'klukva_admin_2024_x7K9mP2qR5';
 
 // Загрузка ключей
