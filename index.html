@@ -46,14 +46,13 @@
       </div>
     </div>
     
-    <!-- Таблица ключей -->
     <div class="overflow-x-auto">
       <table class="w-full text-sm" id="keysTable">
         <thead>
           <tr class="text-left text-gray-400 border-b border-gray-700">
             <th class="p-3 w-8"></th>
-            <th class="p-3 w-56">Ключ</th>
-            <th class="p-3 w-32">Создан</th>
+            <th class="p-3 w-40">Ключ</th>
+            <th class="p-3 w-36">Создан</th>
             <th class="p-3 w-36">Истекает</th>
             <th class="p-3 w-24">Статус</th>
             <th class="p-3 w-28">HWID</th>
@@ -79,12 +78,11 @@ function hdrs() {
 
 function fmtDate(ts) {
   if (!ts) return '—';
-  const d = new Date(ts);
-  return d.toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  return new Date(ts).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
 function fmtExpire(v) {
-  if (!v.expires) return '—';
+  if (!v || !v.expires) return '—';
   const d = new Date(v.expires);
   const diff = d - Date.now();
   const days = Math.ceil(diff / 86400000);
@@ -101,9 +99,8 @@ function showResult(msg, isError = false) {
 }
 
 function setStatus(text, color = 'gray') {
-  const el = document.getElementById('status');
-  el.textContent = text;
-  el.className = 'text-sm text-' + color + '-400';
+  document.getElementById('status').textContent = text;
+  document.getElementById('status').className = 'text-sm text-' + color + '-400';
 }
 
 async function copyToClipboard(text, btn) {
@@ -117,10 +114,11 @@ async function copyToClipboard(text, btn) {
 function renderKeys(keys) {
   const tbody = document.getElementById('keysBody');
   const empty = document.getElementById('emptyMsg');
-  const count = document.getElementById('count');
+  const countEl = document.getElementById('count');
   const entries = Object.entries(keys);
   
-  count.textContent = `Всего: ${entries.length} | Активных: ${entries.filter(([,v])=>!v.used).length} | Использованных: ${entries.filter(([,v])=>v.used).length}`;
+  const used = entries.filter(([,v]) => v.used).length;
+  countEl.textContent = `Всего: ${entries.length} | Активных: ${entries.length - used} | Использованных: ${used}`;
   
   if (entries.length === 0) {
     tbody.innerHTML = '';
@@ -136,7 +134,7 @@ function renderKeys(keys) {
       </td>
       <td class="p-3 font-mono text-xs break-all bg-gray-700 rounded px-2 py-1" title="Клик для копирования" onclick="copyToClipboard('${k}', this.querySelector('button'))">${k}</td>
       <td class="p-3 text-gray-300 whitespace-nowrap">${fmtDate(v.created)}</td>
-      <td class="p-3 whitespace-nowrap">${fmtExpire(v.expires)}</td>
+      <td class="p-3 whitespace-nowrap">${fmtExpire(v)}</td>
       <td class="p-3">
         <span class="px-2 py-1 rounded text-xs ${v.used ? 'bg-green-900/50 text-green-400' : 'bg-yellow-900/50 text-yellow-400'}">
           ${v.used ? '✅ Использован' : '🟢 Новый'}
@@ -194,12 +192,14 @@ async function delKey(key) {
   } catch (e) { showResult('❌ Ошибка: ' + e.message, true); }
 }
 
-// Инициализация
+function hdrs() {
+  return { 'x-admin-token': TOKEN, 'Content-Type': 'application/json' };
+}
+
 document.getElementById('btnCreate').addEventListener('click', createKey);
 document.getElementById('btnRefresh').addEventListener('click', loadKeys);
 document.getElementById('btnTest').addEventListener('click', loadKeys);
 
-// Enter в полях ввода
 document.getElementById('note').addEventListener('keydown', e => { if (e.key === 'Enter') createKey(); });
 document.getElementById('days').addEventListener('keydown', e => { if (e.key === 'Enter') createKey(); });
 
@@ -207,5 +207,3 @@ loadKeys();
 </script>
 </body>
 </html>
-HTMLEOF
-echo "Готово"
