@@ -6,14 +6,14 @@ const cors = require('cors');
 const app = express();
 
 app.use(cors({
-  origin: 'https://drewse3113131.github.io',  // ← ТВОЙ GITHUB PAGES
+  origin: 'https://drewse3113131.github.io',
   credentials: true
 }));
 
 app.use(express.json());
 
 const DB_FILE = 'keys.json';
-const SECRET = 'замени-на-случайную-строку-32-символа-хотя-бы';  // ← смени!
+const SECRET = 'замени-на-случайную-строку-32-символа-хотя-бы';
 const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'klukva_admin_2024_x7K9mP2qR5';
 
 function loadKeys() {
@@ -25,9 +25,11 @@ function saveKeys(keys) {
   fs.writeFileSync(DB_FILE, JSON.stringify(keys, null, 2));
 }
 
+// Формат: KLK-{expires}-{note}-{sig} (4 части через дефис)
 function genKey(days = 30, note = '') {
   const expires = Date.now() + days * 86400000;
-  const payload = `${expires}|${note}`;
+  const safeNote = note.replace(/-/g, '_'); // дефисы в заметке заменяем
+  const payload = `${expires}-${safeNote}`;
   const sig = crypto.createHmac('sha256', SECRET).update(payload).digest('hex').slice(0, 16);
   return `KLK-${payload}-${sig}`;
 }
@@ -35,12 +37,13 @@ function genKey(days = 30, note = '') {
 function verifyKey(key) {
   if (!key || !key.startsWith('KLK-')) return { valid: false };
   const parts = key.split('-');
+  // KLK - expires - note - sig = 4 части
   if (parts.length !== 4) return { valid: false };
 
   const expires = parseInt(parts[1], 10);
-  const note = parts[2];
+  const note = parts[2].replace(/_/g, '-'); // восстанавливаем дефисы
   const sig = parts[3];
-  const payload = `${expires}|${note}`;
+  const payload = `${expires}-${parts[2]}`;
   const expected = crypto.createHmac('sha256', SECRET).update(payload).digest('hex').slice(0, 16);
 
   if (sig !== expected) return { valid: false };
