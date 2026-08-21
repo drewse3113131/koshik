@@ -14,7 +14,7 @@ app.use(express.json());
 
 const DB_FILE = 'keys.json';
 const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'klukva_admin_2024_x7K9mP2qR5';
-const KEY_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // без похожих 0/O/I/l
+const KEY_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 function loadKeys() {
   if (!fs.existsSync(DB_FILE)) return {};
@@ -25,7 +25,6 @@ function saveKeys(keys) {
   fs.writeFileSync(DB_FILE, JSON.stringify(keys, null, 2));
 }
 
-// Генерация 9-символьного ключа: KLK-XXXX-XXX
 function genKey() {
   let key = 'KLK-';
   for (let i = 0; i < 8; i++) {
@@ -50,7 +49,6 @@ app.post('/api/admin/key', (req, res) => {
   
   let key;
   const keys = loadKeys();
-  // гарантируем уникальность
   do { key = genKey(); } while (keys[key]);
   
   const expires = Date.now() + days * 86400000;
@@ -62,7 +60,6 @@ app.post('/api/admin/key', (req, res) => {
 app.get('/api/admin/keys', (req, res) => {
   if (!auth(req, res)) return;
   const keys = loadKeys();
-  // добавляем вычисленные поля для фронтенда
   const out = {};
   for (const [k, v] of Object.entries(keys)) {
     out[k] = { ...v, expired: Date.now() > v.expires };
